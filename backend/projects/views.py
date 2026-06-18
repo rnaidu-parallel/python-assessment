@@ -5,7 +5,7 @@ from rest_framework.decorators import action
 from rest_framework.generics import get_object_or_404
 from rest_framework.response import Response
 
-from .filters import TaskFilter
+from .filters import ProjectFilter, TaskFilter
 from .models import Project, Task
 from .serializers import (
     ProjectSerializer,
@@ -17,10 +17,16 @@ from .serializers import (
 class ProjectViewSet(viewsets.ModelViewSet):
     """Full CRUD for projects, plus a `summary` custom action."""
 
-    # annotate task_count so the list/detail endpoints serialize it in a single
-    # query instead of firing a COUNT(*) per row (N+1) via the serializer.
-    queryset = Project.objects.annotate(task_count=Count('tasks'))
+    # annotate task_count and completed_task_count so the list/detail endpoints
+    # serialize both in a single query instead of firing a COUNT(*) per row
+    # (N+1) via the serializer. completed_task_count lets the frontend render
+    # progress bars straight from the list payload — no per-row summary request.
+    queryset = Project.objects.annotate(
+        task_count=Count('tasks'),
+        completed_task_count=Count('tasks', filter=Q(tasks__is_complete=True)),
+    )
     serializer_class = ProjectSerializer
+    filterset_class = ProjectFilter
     ordering_fields = ['name', 'status', 'created_at', 'updated_at']
     ordering = ['-created_at']
     search_fields = ['name', 'description']

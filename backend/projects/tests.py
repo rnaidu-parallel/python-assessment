@@ -74,6 +74,40 @@ class ProjectAPITests(APITestCase):
         resp = self.client.get(reverse('project-detail', args=[project.id]))
         self.assertEqual(resp.data['task_count'], 2)
 
+    def test_completed_task_count_in_serializer(self):
+        project = Project.objects.create(name='Website')
+        Task.objects.create(title='a', project=project, is_complete=True)
+        Task.objects.create(title='b', project=project, is_complete=True)
+        Task.objects.create(title='c', project=project, is_complete=False)
+        resp = self.client.get(reverse('project-detail', args=[project.id]))
+        self.assertEqual(resp.data['task_count'], 3)
+        self.assertEqual(resp.data['completed_task_count'], 2)
+
+    def test_filter_by_status(self):
+        Project.objects.create(name='A', status='active')
+        Project.objects.create(name='B', status='completed')
+        resp = self.client.get(self.list_url, {'status': 'completed'})
+        self.assertEqual(resp.data['count'], 1)
+        self.assertEqual(resp.data['results'][0]['name'], 'B')
+
+    def test_search_by_name(self):
+        Project.objects.create(name='Carbon Pipeline')
+        Project.objects.create(name='Species Model')
+        resp = self.client.get(self.list_url, {'search': 'species'})
+        self.assertEqual(resp.data['count'], 1)
+        self.assertEqual(resp.data['results'][0]['name'], 'Species Model')
+
+    def test_project_list_counts_no_n_plus_one(self):
+        for i in range(5):
+            p = Project.objects.create(name=f'P{i}')
+            Task.objects.create(title='t', project=p, is_complete=True)
+        # 1 count (pagination) + 1 annotated page select; counts must not add
+        # a query per row.
+        with self.assertNumQueries(2):
+            resp = self.client.get(self.list_url)
+            for row in resp.data['results']:
+                _ = row['task_count'], row['completed_task_count']
+
 
 class ProjectSummaryActionTests(APITestCase):
     def test_summary_counts(self):

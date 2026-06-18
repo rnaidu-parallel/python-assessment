@@ -1,6 +1,20 @@
 import django_filters
 
-from .models import Task
+from .models import Project, Task
+
+
+class ProjectFilter(django_filters.FilterSet):
+    """Query-parameter filtering for the Project list endpoint.
+
+    Supports:
+        ?status=planning|active|on_hold|completed|archived
+    """
+
+    class Meta:
+        model = Project
+        fields = {
+            'status': ['exact'],
+        }
 
 
 class TaskFilter(django_filters.FilterSet):

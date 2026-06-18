@@ -27,6 +27,7 @@ class TaskSerializer(serializers.ModelSerializer):
 
 class ProjectSerializer(serializers.ModelSerializer):
     task_count = serializers.SerializerMethodField()
+    completed_task_count = serializers.SerializerMethodField()
 
     def get_task_count(self, obj):
         # Prefer the value annotated by ProjectViewSet (one query for the whole
@@ -34,6 +35,16 @@ class ProjectSerializer(serializers.ModelSerializer):
         # e.g. the object returned straight after a create.
         annotated = getattr(obj, 'task_count', None)
         return annotated if annotated is not None else obj.tasks.count()
+
+    def get_completed_task_count(self, obj):
+        # Same annotation-preferring strategy as task_count, so the project list
+        # can render completion (progress bars) without an extra request per row.
+        annotated = getattr(obj, 'completed_task_count', None)
+        return (
+            annotated
+            if annotated is not None
+            else obj.tasks.filter(is_complete=True).count()
+        )
 
     class Meta:
         model = Project
@@ -43,6 +54,7 @@ class ProjectSerializer(serializers.ModelSerializer):
             'description',
             'status',
             'task_count',
+            'completed_task_count',
             'created_at',
             'updated_at',
         ]
